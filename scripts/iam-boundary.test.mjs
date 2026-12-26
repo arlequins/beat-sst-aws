@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-const source = readFileSync(new URL("../sst.config.ts", import.meta.url), "utf8");
+const source = readFileSync(new URL("../sst.config.ts", import.meta.url), "utf8")
+  .replace(/`(arn:aws:[^`]+)`/g, (_, arn) =>
+    JSON.stringify(arn.replace("${accountId}", "123456789012")),
+  );
 
 function policySource(constantName, rolePolicyName) {
   const declarationStart = source.indexOf(`const ${constantName}`);
@@ -37,11 +40,11 @@ test("limits SST bootstrap parameter access to read-only exact regional ARNs", (
   );
   assertSingleParameterRead(
     policy,
-    "arn:aws:ssm:ap-northeast-1:205480711070:parameter/sst/bootstrap",
+    "arn:aws:ssm:ap-northeast-1:123456789012:parameter/sst/bootstrap",
   );
   assert.ok(
     policy.includes(
-      "arn:aws:ssm:us-east-1:205480711070:parameter/sst/bootstrap",
+      "arn:aws:ssm:us-east-1:123456789012:parameter/sst/bootstrap",
     ),
   );
   assert.doesNotMatch(policy, /parameter\/sst\/\*/);
@@ -58,7 +61,7 @@ test("limits API passphrase initialization to Get and Put on one ARN", () => {
   );
   assert.ok(
     policy.includes(
-      "arn:aws:ssm:ap-northeast-1:205480711070:parameter/sst/passphrase/api/production",
+      "arn:aws:ssm:ap-northeast-1:123456789012:parameter/sst/passphrase/api/production",
     ),
   );
   assert.doesNotMatch(policy, /ssm:\*/);
@@ -103,13 +106,13 @@ test("limits API production deployment to the reviewed service and ARN set", () 
     "arn:aws:s3:::sst-asset-euxnnsccdfbs",
     "arn:aws:s3:::sst-asset-euxnnsccdfbs/*",
     "arn:aws:s3:::api-production-*",
-    "arn:aws:iam::205480711070:role/api-production-*",
-    "arn:aws:lambda:ap-northeast-1:205480711070:function:api-production-*",
-    "arn:aws:scheduler:ap-northeast-1:205480711070:schedule/default/api-production-*",
-    "arn:aws:logs:ap-northeast-1:205480711070:log-group:/aws/lambda/api-production-*",
-    "arn:aws:logs:ap-northeast-1:205480711070:log-group:/aws/lambda/api-production-*:*",
-    "arn:aws:cloudwatch:ap-northeast-1:205480711070:alarm:api-production-*",
-    "arn:aws:cloudwatch::205480711070:dashboard/api-production",
+    "arn:aws:iam::123456789012:role/api-production-*",
+    "arn:aws:lambda:ap-northeast-1:123456789012:function:api-production-*",
+    "arn:aws:scheduler:ap-northeast-1:123456789012:schedule/default/api-production-*",
+    "arn:aws:logs:ap-northeast-1:123456789012:log-group:/aws/lambda/api-production-*",
+    "arn:aws:logs:ap-northeast-1:123456789012:log-group:/aws/lambda/api-production-*:*",
+    "arn:aws:cloudwatch:ap-northeast-1:123456789012:alarm:api-production-*",
+    "arn:aws:cloudwatch::123456789012:dashboard/api-production",
   ]) {
     assert.ok(policy.includes(arn), `missing reviewed ARN: ${arn}`);
   }
@@ -159,7 +162,7 @@ test("limits API production deployment to the reviewed service and ARN set", () 
   );
   assert.match(
     policy,
-    /sid: "ReadApiProductionLambdaDiagnostics",[\s\S]*?actions: \["logs:FilterLogEvents"\],[\s\S]*?resources: \[\s*"arn:aws:logs:ap-northeast-1:205480711070:log-group:\/aws\/lambda\/api-production-\*:\*"[\s\S]*?\]/,
+    /sid: "ReadApiProductionLambdaDiagnostics",[\s\S]*?actions: \["logs:FilterLogEvents"\],[\s\S]*?resources: \[\s*"arn:aws:logs:ap-northeast-1:123456789012:log-group:\/aws\/lambda\/api-production-\*:\*"[\s\S]*?\]/,
   );
   assert.match(
     policy,
@@ -183,11 +186,11 @@ test("limits API production deployment to the reviewed service and ARN set", () 
     policy,
     // Pulumi AWS v7.20.0 pins upstream ea6e951e. Its Lambda read calls
     // GetFunctionCodeSigningConfig for zip functions regardless of configuration.
-    /sid: "ManageApiProductionFunctions",[\s\S]*?"lambda:ListVersionsByFunction"[\s\S]*?resources: \[[\s\S]*?"arn:aws:lambda:ap-northeast-1:205480711070:function:api-production-\*"[\s\S]*?\]/,
+    /sid: "ManageApiProductionFunctions",[\s\S]*?"lambda:ListVersionsByFunction"[\s\S]*?resources: \[[\s\S]*?"arn:aws:lambda:ap-northeast-1:123456789012:function:api-production-\*"[\s\S]*?\]/,
   );
   assert.match(
     policy,
-    /sid: "ManageApiProductionFunctions",[\s\S]*?"lambda:GetFunctionCodeSigningConfig"[\s\S]*?resources: \[[\s\S]*?"arn:aws:lambda:ap-northeast-1:205480711070:function:api-production-\*"[\s\S]*?\]/,
+    /sid: "ManageApiProductionFunctions",[\s\S]*?"lambda:GetFunctionCodeSigningConfig"[\s\S]*?resources: \[[\s\S]*?"arn:aws:lambda:ap-northeast-1:123456789012:function:api-production-\*"[\s\S]*?\]/,
   );
 });
 
@@ -229,17 +232,17 @@ test("limits Beat Agent production deployment to its own application prefix", ()
     "arn:aws:s3:::sst-asset-euxnnsccdfbs/*",
     "arn:aws:s3:::beat-agent-api-production-data",
     "arn:aws:s3:::beat-agent-api-production-data/*",
-    "arn:aws:iam::205480711070:role/beat-agent-api-production-*",
-    "arn:aws:lambda:ap-northeast-1:205480711070:function:beat-agent-api-production-*",
-    "arn:aws:lambda:ap-northeast-1:205480711070:event-source-mapping:*",
-    "arn:aws:sqs:ap-northeast-1:205480711070:beat-agent-api-production-jobs*",
-    "arn:aws:events:ap-northeast-1:205480711070:rule/beat-agent-api-production-weekly-evaluation",
-    "arn:aws:logs:ap-northeast-1:205480711070:log-group:/aws/lambda/beat-agent-api-production-*",
-    "arn:aws:cloudwatch:ap-northeast-1:205480711070:alarm:beat-agent-api-production-server-errors",
-    "arn:aws:cloudwatch:ap-northeast-1:205480711070:alarm:beat-agent-api-production-latency",
-    "arn:aws:cloudwatch:ap-northeast-1:205480711070:alarm:beat-agent-api-production-jobs-dlq",
-    "arn:aws:cloudwatch:ap-northeast-1:205480711070:alarm:beat-agent-api-production-daily-model-tokens",
-    "arn:aws:cloudwatch::205480711070:dashboard/beat-agent-api-production",
+    "arn:aws:iam::123456789012:role/beat-agent-api-production-*",
+    "arn:aws:lambda:ap-northeast-1:123456789012:function:beat-agent-api-production-*",
+    "arn:aws:lambda:ap-northeast-1:123456789012:event-source-mapping:*",
+    "arn:aws:sqs:ap-northeast-1:123456789012:beat-agent-api-production-jobs*",
+    "arn:aws:events:ap-northeast-1:123456789012:rule/beat-agent-api-production-weekly-evaluation",
+    "arn:aws:logs:ap-northeast-1:123456789012:log-group:/aws/lambda/beat-agent-api-production-*",
+    "arn:aws:cloudwatch:ap-northeast-1:123456789012:alarm:beat-agent-api-production-server-errors",
+    "arn:aws:cloudwatch:ap-northeast-1:123456789012:alarm:beat-agent-api-production-latency",
+    "arn:aws:cloudwatch:ap-northeast-1:123456789012:alarm:beat-agent-api-production-jobs-dlq",
+    "arn:aws:cloudwatch:ap-northeast-1:123456789012:alarm:beat-agent-api-production-daily-model-tokens",
+    "arn:aws:cloudwatch::123456789012:dashboard/beat-agent-api-production",
     "arn:aws:bedrock:ap-northeast-1::foundation-model/amazon.nova-lite-v1:0",
     "arn:aws:bedrock:ap-northeast-1::foundation-model/amazon.titan-embed-text-v2:0",
   ]) {
@@ -293,7 +296,7 @@ test("limits Beat Agent production deployment to its own application prefix", ()
   );
   assert.match(
     policy,
-    /sid: "ManageAgentProductionQueues"[\s\S]*?actions: \[[\s\S]*?"sqs:SetQueueAttributes"[\s\S]*?\][\s\S]*?arn:aws:sqs:ap-northeast-1:205480711070:beat-agent-api-production-jobs\*/,
+    /sid: "ManageAgentProductionQueues"[\s\S]*?actions: \[[\s\S]*?"sqs:SetQueueAttributes"[\s\S]*?\][\s\S]*?arn:aws:sqs:ap-northeast-1:123456789012:beat-agent-api-production-jobs\*/,
   );
   assert.match(
     policy,
@@ -336,7 +339,7 @@ test("gives Beat Agent SST its own exact passphrase parameter", () => {
   );
   assert.match(
     policy,
-    /arn:aws:ssm:ap-northeast-1:205480711070:parameter\/sst\/passphrase\/beat-agent-api\/production/,
+    /arn:aws:ssm:ap-northeast-1:123456789012:parameter\/sst\/passphrase\/beat-agent-api\/production/,
   );
   assert.doesNotMatch(policy, /parameter\/sst\/passphrase\/\*/);
 });
@@ -368,9 +371,9 @@ test("rejects broad or destructive API production deployment permissions", () =>
   assert.equal((policy.match(/resources: \["\*"\]/g) ?? []).length, 1);
   assert.doesNotMatch(policy, /[a-z]+:\*/);
   assert.doesNotMatch(policy, /arn:aws:secretsmanager:/);
-  assert.doesNotMatch(policy, /arn:aws:iam::205480711070:role\/beat-github-/);
-  assert.doesNotMatch(policy, /arn:aws:iam::205480711070:oidc-provider\//);
-  assert.doesNotMatch(policy, /arn:aws:iam::205480711070:policy\/api-production-/);
+  assert.doesNotMatch(policy, /arn:aws:iam::123456789012:role\/beat-github-/);
+  assert.doesNotMatch(policy, /arn:aws:iam::123456789012:oidc-provider\//);
+  assert.doesNotMatch(policy, /arn:aws:iam::123456789012:policy\/api-production-/);
   assert.doesNotMatch(policy, /arn:aws:s3:::api-production-\*\/\*/);
   assert.doesNotMatch(
     policy,

@@ -35,6 +35,14 @@ export default $config({
       );
     }
 
+    const providerArn = required("AWS_OIDC_PROVIDER_ARN");
+    const accountId = /^arn:aws:iam::([0-9]{12}):oidc-provider\/token\.actions\.githubusercontent\.com$/.exec(providerArn)?.[1];
+    const { createHash } = await import("node:crypto");
+    // Keep the bootstrap pinned to the original account even if the ARN changes.
+    if (!accountId || createHash("sha256").update(accountId).digest("hex") !==
+        "ac8141a49262c619dda1e4d8040f867e7ff703d767cc8bb2e9848a642b734c36") {
+      throw new Error("Unexpected GitHub OIDC provider or AWS account");
+    }
     const email = required("BUDGET_ALERT_EMAIL");
     const tags = standardTags({
       project: "beat",
@@ -66,7 +74,7 @@ export default $config({
       name: "beat-github-production",
       repository: "arlequins/beat",
       environment: "production",
-      providerArn: required("AWS_OIDC_PROVIDER_ARN"),
+      providerArn,
       subject:
         "repo:arlequins@21003599/beat@1309360407:environment:production",
       tags,
@@ -97,11 +105,11 @@ export default $config({
           effect: "Allow",
           actions: ["ssm:GetParameter"],
           resources: [
-            "arn:aws:ssm:ap-northeast-1:205480711070:parameter/sst/bootstrap",
+            `arn:aws:ssm:ap-northeast-1:${accountId}:parameter/sst/bootstrap`,
             // SST state export resolves its control-plane bootstrap parameter
             // from SST's home region. Keep this exact, read-only ARN separate
             // from the workload-region bootstrap parameter above.
-            "arn:aws:ssm:us-east-1:205480711070:parameter/sst/bootstrap",
+            `arn:aws:ssm:us-east-1:${accountId}:parameter/sst/bootstrap`,
           ],
         },
       ],
@@ -116,7 +124,7 @@ export default $config({
           effect: "Allow",
           actions: ["ssm:GetParameter", "ssm:PutParameter"],
           resources: [
-            "arn:aws:ssm:ap-northeast-1:205480711070:parameter/sst/passphrase/api/production",
+            `arn:aws:ssm:ap-northeast-1:${accountId}:parameter/sst/passphrase/api/production`,
           ],
         },
       ],
@@ -128,7 +136,7 @@ export default $config({
             effect: "Allow",
             actions: ["ssm:GetParameter", "ssm:PutParameter"],
             resources: [
-              "arn:aws:ssm:ap-northeast-1:205480711070:parameter/sst/passphrase/beat-agent-api/production",
+              `arn:aws:ssm:ap-northeast-1:${accountId}:parameter/sst/passphrase/beat-agent-api/production`,
             ],
           },
         ],
@@ -243,7 +251,7 @@ export default $config({
             "iam:UpdateRole",
           ],
           resources: [
-            "arn:aws:iam::205480711070:role/api-production-*",
+            `arn:aws:iam::${accountId}:role/api-production-*`,
           ],
         },
         {
@@ -251,7 +259,7 @@ export default $config({
           effect: "Allow",
           actions: ["iam:AttachRolePolicy", "iam:DetachRolePolicy"],
           resources: [
-            "arn:aws:iam::205480711070:role/api-production-*",
+            `arn:aws:iam::${accountId}:role/api-production-*`,
           ],
           conditions: [
             {
@@ -268,7 +276,7 @@ export default $config({
           effect: "Allow",
           actions: ["iam:PassRole"],
           resources: [
-            "arn:aws:iam::205480711070:role/api-production-*",
+            `arn:aws:iam::${accountId}:role/api-production-*`,
           ],
           conditions: [
             {
@@ -300,7 +308,7 @@ export default $config({
             "lambda:UpdateFunctionUrlConfig",
           ],
           resources: [
-            "arn:aws:lambda:ap-northeast-1:205480711070:function:api-production-*",
+            `arn:aws:lambda:ap-northeast-1:${accountId}:function:api-production-*`,
           ],
         },
         {
@@ -312,7 +320,7 @@ export default $config({
             "scheduler:UpdateSchedule",
           ],
           resources: [
-            "arn:aws:scheduler:ap-northeast-1:205480711070:schedule/default/api-production-*",
+            `arn:aws:scheduler:ap-northeast-1:${accountId}:schedule/default/api-production-*`,
           ],
         },
         {
@@ -327,7 +335,7 @@ export default $config({
             "logs:UntagResource",
           ],
           resources: [
-            "arn:aws:logs:ap-northeast-1:205480711070:log-group:/aws/lambda/api-production-*",
+            `arn:aws:logs:ap-northeast-1:${accountId}:log-group:/aws/lambda/api-production-*`,
           ],
         },
         {
@@ -335,7 +343,7 @@ export default $config({
           effect: "Allow",
           actions: ["logs:FilterLogEvents"],
           resources: [
-            "arn:aws:logs:ap-northeast-1:205480711070:log-group:/aws/lambda/api-production-*:*",
+            `arn:aws:logs:ap-northeast-1:${accountId}:log-group:/aws/lambda/api-production-*:*`,
           ],
         },
         {
@@ -363,7 +371,7 @@ export default $config({
             "cloudwatch:UntagResource",
           ],
           resources: [
-            "arn:aws:cloudwatch:ap-northeast-1:205480711070:alarm:api-production-*",
+            `arn:aws:cloudwatch:ap-northeast-1:${accountId}:alarm:api-production-*`,
           ],
         },
         {
@@ -377,7 +385,7 @@ export default $config({
             "cloudwatch:UntagResource",
           ],
           resources: [
-            "arn:aws:cloudwatch::205480711070:dashboard/api-production",
+            `arn:aws:cloudwatch::${accountId}:dashboard/api-production`,
           ],
         },
       ],
@@ -410,7 +418,7 @@ export default $config({
       name: "beat-agent-github-production",
       repository: "arlequins/beat-agent",
       environment: "production",
-      providerArn: required("AWS_OIDC_PROVIDER_ARN"),
+      providerArn,
       subject:
         "repo:arlequins@21003599/beat-agent@1312374527:environment:production",
       tags: { ...tags, Project: "beat-agent" },
@@ -537,7 +545,7 @@ export default $config({
               "iam:UpdateRole",
             ],
             resources: [
-              "arn:aws:iam::205480711070:role/beat-agent-api-production-*",
+              `arn:aws:iam::${accountId}:role/beat-agent-api-production-*`,
             ],
           },
           {
@@ -545,7 +553,7 @@ export default $config({
             effect: "Allow",
             actions: ["iam:AttachRolePolicy", "iam:DetachRolePolicy"],
             resources: [
-              "arn:aws:iam::205480711070:role/beat-agent-api-production-*",
+              `arn:aws:iam::${accountId}:role/beat-agent-api-production-*`,
             ],
             conditions: [
               {
@@ -562,7 +570,7 @@ export default $config({
             effect: "Allow",
             actions: ["iam:PassRole"],
             resources: [
-              "arn:aws:iam::205480711070:role/beat-agent-api-production-*",
+              `arn:aws:iam::${accountId}:role/beat-agent-api-production-*`,
             ],
             conditions: [
               {
@@ -594,7 +602,7 @@ export default $config({
               "lambda:UpdateFunctionUrlConfig",
             ],
             resources: [
-              "arn:aws:lambda:ap-northeast-1:205480711070:function:beat-agent-api-production-*",
+              `arn:aws:lambda:ap-northeast-1:${accountId}:function:beat-agent-api-production-*`,
             ],
           },
           {
@@ -609,7 +617,7 @@ export default $config({
                 test: "ArnLike",
                 variable: "lambda:FunctionArn",
                 values: [
-                  "arn:aws:lambda:ap-northeast-1:205480711070:function:beat-agent-api-production-*",
+                  `arn:aws:lambda:ap-northeast-1:${accountId}:function:beat-agent-api-production-*`,
                 ],
               },
             ],
@@ -627,7 +635,7 @@ export default $config({
               "lambda:UpdateEventSourceMapping",
             ],
             resources: [
-              "arn:aws:lambda:ap-northeast-1:205480711070:event-source-mapping:*",
+              `arn:aws:lambda:ap-northeast-1:${accountId}:event-source-mapping:*`,
             ],
           },
           {
@@ -670,7 +678,7 @@ export default $config({
               "sqs:UntagQueue",
             ],
             resources: [
-              "arn:aws:sqs:ap-northeast-1:205480711070:beat-agent-api-production-jobs*",
+              `arn:aws:sqs:ap-northeast-1:${accountId}:beat-agent-api-production-jobs*`,
             ],
           },
           {
@@ -686,7 +694,7 @@ export default $config({
               "events:UntagResource",
             ],
             resources: [
-              "arn:aws:events:ap-northeast-1:205480711070:rule/beat-agent-api-production-weekly-evaluation",
+              `arn:aws:events:ap-northeast-1:${accountId}:rule/beat-agent-api-production-weekly-evaluation`,
             ],
           },
           {
@@ -701,7 +709,7 @@ export default $config({
               "logs:UntagResource",
             ],
             resources: [
-              "arn:aws:logs:ap-northeast-1:205480711070:log-group:/aws/lambda/beat-agent-api-production-*",
+              `arn:aws:logs:ap-northeast-1:${accountId}:log-group:/aws/lambda/beat-agent-api-production-*`,
             ],
           },
           {
@@ -709,7 +717,7 @@ export default $config({
             effect: "Allow",
             actions: ["logs:FilterLogEvents"],
             resources: [
-              "arn:aws:logs:ap-northeast-1:205480711070:log-group:/aws/lambda/beat-agent-api-production-*:*",
+              `arn:aws:logs:ap-northeast-1:${accountId}:log-group:/aws/lambda/beat-agent-api-production-*:*`,
             ],
           },
           {
@@ -781,10 +789,10 @@ export default $config({
               "cloudwatch:UntagResource",
             ],
             resources: [
-              "arn:aws:cloudwatch:ap-northeast-1:205480711070:alarm:beat-agent-api-production-server-errors",
-              "arn:aws:cloudwatch:ap-northeast-1:205480711070:alarm:beat-agent-api-production-latency",
-              "arn:aws:cloudwatch:ap-northeast-1:205480711070:alarm:beat-agent-api-production-jobs-dlq",
-              "arn:aws:cloudwatch:ap-northeast-1:205480711070:alarm:beat-agent-api-production-daily-model-tokens",
+              `arn:aws:cloudwatch:ap-northeast-1:${accountId}:alarm:beat-agent-api-production-server-errors`,
+              `arn:aws:cloudwatch:ap-northeast-1:${accountId}:alarm:beat-agent-api-production-latency`,
+              `arn:aws:cloudwatch:ap-northeast-1:${accountId}:alarm:beat-agent-api-production-jobs-dlq`,
+              `arn:aws:cloudwatch:ap-northeast-1:${accountId}:alarm:beat-agent-api-production-daily-model-tokens`,
             ],
           },
           {
@@ -798,7 +806,7 @@ export default $config({
               "cloudwatch:UntagResource",
             ],
             resources: [
-              "arn:aws:cloudwatch::205480711070:dashboard/beat-agent-api-production",
+              `arn:aws:cloudwatch::${accountId}:dashboard/beat-agent-api-production`,
             ],
           },
         ],
