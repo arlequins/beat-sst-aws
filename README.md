@@ -41,13 +41,13 @@ scoped inline identity policies:
 - `secretsmanager:GetSecretValue` for this bootstrap's emitted runtime-secret
   ARN only; and
 - `ssm:GetParameter` for the exact regional SST bootstrap parameter
-  `arn:aws:ssm:ap-northeast-1:205480711070:parameter/sst/bootstrap` only; and
+  `arn:aws:ssm:ap-northeast-1:<account-id>:parameter/sst/bootstrap` only; and
 - `ssm:GetParameter` for SST state export's exact home-region bootstrap
-  parameter `arn:aws:ssm:us-east-1:205480711070:parameter/sst/bootstrap`
+  parameter `arn:aws:ssm:us-east-1:<account-id>:parameter/sst/bootstrap`
   only; and
 - `ssm:GetParameter` and `ssm:PutParameter` for the exact API production SST
   passphrase parameter
-  `arn:aws:ssm:ap-northeast-1:205480711070:parameter/sst/passphrase/api/production`
+  `arn:aws:ssm:ap-northeast-1:<account-id>:parameter/sst/passphrase/api/production`
   only; and
 - state backend bucket metadata/list access on
   `arn:aws:s3:::sst-state-euxnnsccdfbs`, plus state object read/write/delete
