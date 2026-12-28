@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.9](https://github.com/arlequins/beat-sst-aws/compare/v0.6.8...v0.6.9) (2026-12-26)
+
+
+### Bug Fixes
+
+* **deps:** address dependency security alerts ([#75](https://github.com/arlequins/beat-sst-aws/issues/75)) ([cf812a1](https://github.com/arlequins/beat-sst-aws/commit/cf812a1e8f576119183f8958b9698c924f4f0a53))
+
 ## [0.6.8](https://github.com/arlequins/beat-sst-aws/compare/v0.6.7...v0.6.8) (2026-10-31)
 
 
